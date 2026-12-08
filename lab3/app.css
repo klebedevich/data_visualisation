@@ -1,0 +1,5 @@
+body{background:#f2f6fa;color:#142c43}
+.taipy-markdown{max-width:1160px;margin:auto;padding:20px}
+h1,h2,h3{letter-spacing:-.03em}
+.taipy-chart{background:white;border-radius:16px;overflow:hidden;margin-bottom:14px}
+.taipy-text{font-variant-numeric:tabular-nums}
