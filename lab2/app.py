@@ -25,8 +25,15 @@ def calculate(level, month, threshold):
     pos = v.y.eq(1)
     tp, fn = (pos & v.alert).sum(), (pos & ~v.alert).sum()
     fp, tn = (~pos & v.alert).sum(), (~pos & ~v.alert).sum()
-    overview = f'Поток {len(d):,}   ·   Оценено {len(v):,}   ·   Без разметки {len(d)-len(v):,}   ·   Пропуски {fn} из {tp+fn} ({percent(fn,tp+fn)})'
-    metrics = f'Accuracy {percent(tp+tn,len(v))}   /   Precision {percent(tp,tp+fp)}   /   Recall {percent(tp,tp+fn)}   /   F1 {percent(2*tp,2*tp+fp+fn)}'
+    flow_kpi = f"{len(d):,}".replace(",", " ")
+    labeled_kpi = f"{len(v):,}".replace(",", " ")
+    unlabeled_kpi = f"{len(d) - len(v):,}".replace(",", " ")
+    missed_kpi = f"{fn} из {tp + fn} · {percent(fn, tp + fn)}"
+
+    accuracy_kpi = percent(tp + tn, len(v))
+    precision_kpi = percent(tp, tp + fp)
+    recall_kpi = percent(tp, tp + fn)
+    f1_kpi = percent(2 * tp, 2 * tp + fp + fn)
     matrix = go.Figure(go.Heatmap(z=[[fn,tp],[tn,fp]],x=['Нет тревоги','Тревога'],
         y=['Инцидент','Норма'],text=[['FN','TP'],['TN','FP']],texttemplate='%{text}  %{z:.0f}',
         colorscale=['#eaf5fa','#147590'],showscale=False))
@@ -41,22 +48,39 @@ def calculate(level, month, threshold):
         sub = v[v.y.eq(flag)]
         if len(sub):
             trend.add_scatter(x=[i/100 for i in range(101)],y=[100*((sub.p>=i/100)!=bool(flag)).mean() for i in range(101)],name=label,line_color=color)
-    trend.add_vline(x=threshold,line_dash='dot')
+    trend.add_vline(
+        x=threshold,
+        line_dash="dot",
+        annotation_text=f"Порог {threshold:.2f}",
+        annotation_position="top right" if threshold < 0.7 else "top left",
+    )
     trend.update_xaxes(title='Порог')
     trend.update_yaxes(title='Доля внутри класса, %',range=[0,101])
     for fig in (matrix,risk,trend):
         fig.update_layout(template='plotly_white',height=315,margin=dict(t=25,b=65,l=100,r=25),legend=dict(orientation='h',y=1.2))
         if not len(v):
             fig.add_annotation(text='Нет размеченных данных',showarrow=False,xref='paper',yref='paper',x=.5,y=.5)
-    return overview, metrics, matrix, risk, trend
+    return (
+    flow_kpi, labeled_kpi, unlabeled_kpi, missed_kpi,
+    accuracy_kpi, precision_kpi, recall_kpi, f1_kpi,
+    matrix, risk, trend,
+)
 
 
-overview, metrics, matrix, risk, trend = calculate(level,month,threshold)
+(
+    flow_kpi, labeled_kpi, unlabeled_kpi, missed_kpi,
+    accuracy_kpi, precision_kpi, recall_kpi, f1_kpi,
+    matrix, risk, trend,
+) = calculate(level, month, threshold)
 
 
 def refresh(state):
     with state as s:
-        s.overview,s.metrics,s.matrix,s.risk,s.trend = calculate(s.level,s.month,s.threshold)
+        (
+            s.flow_kpi, s.labeled_kpi, s.unlabeled_kpi, s.missed_kpi,
+            s.accuracy_kpi, s.precision_kpi, s.recall_kpi, s.f1_kpi,
+            s.matrix, s.risk, s.trend,
+        ) = calculate(s.level, s.month, s.threshold)
 
 
 page = """
@@ -70,13 +94,56 @@ SOC   /   02     •     Сентябрь — ноябрь 2025
 <|{level}|selector|lov={levels}|dropdown|label=Критичность|on_change=refresh|>
 |>
 <|
-<|{threshold}|slider|min=0|max=1|step=0.01|text_anchor=bottom|on_change=refresh|>
+<|{threshold}|slider|min=0|max=1|step=0.01|text_anchor=top|on_change=refresh|>
 |>
 |>
 Порог **<|{threshold}|>** · Исходный 0.18 · Тревога при оценке ≥ порога
 
-### <|{overview}|>
-<|{metrics}|>
+<|layout|columns=1 1 1 1|columns[mobile]=1|
+<|part|class_name=kpi-card|
+Поток карточек
+
+<|{flow_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card|
+Карточки в расчёте
+
+<|{labeled_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card|
+Карточки вне расчёта
+
+<|{unlabeled_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card kpi-highlight|
+Пропущенные инциденты
+
+<|{missed_kpi}|text|class_name=kpi-value|>
+|>
+|>
+
+<|layout|columns=1 1 1 1|columns[mobile]=1|
+<|part|class_name=kpi-card|
+Accuracy
+
+<|{accuracy_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card|
+Precision
+
+<|{precision_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card|
+Recall
+
+<|{recall_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card|
+F1
+
+<|{f1_kpi}|text|class_name=kpi-value|>
+|>
+|>
 
 <|layout|columns=1 1|
 <|

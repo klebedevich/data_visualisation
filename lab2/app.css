@@ -3,3 +3,24 @@ body{background:#f2f6fa;color:#142c43}
 h1,h2,h3{letter-spacing:-.03em}
 .taipy-chart{background:white;border-radius:16px;overflow:hidden;margin-bottom:14px}
 .taipy-text{font-variant-numeric:tabular-nums}
+.kpi-card {
+    background: #fff;
+    border: 1px solid #dce5ed;
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 12px;
+    height: calc(100% - 12px);
+    box-sizing: border-box;
+}
+
+.kpi-value {
+    display: block;
+    font-size: 1.6rem;
+    line-height: 1.25;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.kpi-highlight {
+    border-left: 4px solid #ca5539;
+}

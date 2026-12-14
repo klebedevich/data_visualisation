@@ -44,7 +44,10 @@ def explain(card,limit):
     r = cards.loc[i]
     v = top(i)
     outcome = ('T' if (r.proba>=limit)==bool(r.y_true) else 'F') + ('P' if r.proba>=limit else 'N')
-    status = f'Оценка {r.proba:.6f}   ·   Аналитик — {"инцидент" if r.y_true else "норма"}   ·   Исход {outcome}   ·   При 0.0193 — {r.outcome}'
+    score_kpi = f"{r.proba:.6f}"
+    verdict_kpi = "Инцидент" if r.y_true else "Норма"
+    outcome_kpi = outcome
+    baseline_outcome = f"При 0,0193 — {r.outcome}"
     check = f'База {shap.at[i,"base"]:.6f}   +   сумма вкладов ({values.loc[i].sum():+.6f})   =   {score[i]:.6f}   ·   Ошибка после сигмоиды {delta[i]:.2e}'
     labels = ['База'] + list(v.index) + ['Другие 63','Итог']
     flow = go.Figure(go.Waterfall(x=labels,y=[shap.at[i,'base'],*v,values.loc[i].sum()-v.sum(),0],
@@ -52,19 +55,28 @@ def explain(card,limit):
         decreasing_marker_color='#c7603a')).update_layout(template='plotly_white',height=450,
         xaxis_tickangle=-35,xaxis_automargin=True,margin=dict(t=20,b=35))
     table = pd.DataFrame([dict(Признак=k,Вклад=round(z,6),Значение=str(raw.at[i,k])[:110] if k in raw else 'Вычисляемый признак') for k,z in v.items()])
-    return status,check,flow,bars(v),table
+    return (
+    score_kpi, verdict_kpi, outcome_kpi, baseline_outcome,
+    check, flow, bars(v), table,
+)
 
 
 choices = options(team)
 card = choices[0]
 limit = .0193
-status,check,flow,local,details = explain(card,limit)
+(
+    score_kpi, verdict_kpi, outcome_kpi, baseline_outcome,
+    check, flow, local, details,
+) = explain(card, limit)
 overall = bars(importance)
 
 
 def update(state):
     with state as s:
-        s.status,s.check,s.flow,s.local,s.details = explain(s.card,s.limit)
+        (
+            s.score_kpi, s.verdict_kpi, s.outcome_kpi, s.baseline_outcome,
+            s.check, s.flow, s.local, s.details,
+        ) = explain(s.card, s.limit)
 
 
 def switch(state):
@@ -84,12 +96,30 @@ SOC   /   03     •     lgbm_gate1__v001
 <|{card}|selector|lov={choices}|dropdown|label=Исход и карточка|on_change=update|>
 |>
 <|
-<|{limit}|slider|min=0|max=1|step=0.0001|on_change=update|>
+<|{limit}|slider|min=0|max=1|step=0.0001|text_anchor=top|on_change=update|>
 |>
 |>
 Порог **<|{limit}|>** · Стандарт 0.0193 · Калибровка оценки не проверялась.
 
-### <|{status}|>
+<|layout|columns=1 1 1|columns[mobile]=1|
+<|part|class_name=kpi-card|
+Оценка модели
+
+<|{score_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card|
+Вердикт аналитика
+
+<|{verdict_kpi}|text|class_name=kpi-value|>
+|>
+<|part|class_name=kpi-card kpi-highlight|
+Текущий исход
+
+<|{outcome_kpi}|text|class_name=kpi-value|>
+
+<|{baseline_outcome}|text|>
+|>
+|>
 <|{check}|>
 
 ## От базовой оценки к решению
